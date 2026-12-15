@@ -1,4 +1,8 @@
-name: Android APK Uretici
+import os
+
+masaustu = os.path.join(os.path.expanduser("~"), "Desktop")
+
+apk_icerik = """name: Android APK Uretici
 
 on:
   push:
@@ -17,12 +21,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
       - run: pip install flet
-      - run: flet build apk -v
+      - run: yes | flet build apk -v
       - uses: actions/upload-artifact@v4
         with:
           name: Mobil-CAD-Android-APK
           path: build/apk/*.apk
+"""
+
+with open(os.path.join(masaustu, "apk.yml"), "w", encoding="utf-8") as f:
+    f.write(apk_icerik)
+
+print("TAMAMDIR! Masaüstündeki apk.yml dosyası 'yes |' komutuyla güncellendi.")
