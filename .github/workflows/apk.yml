@@ -36,9 +36,9 @@ jobs:
         run: pip install flet ezdxf
 
       - name: APK Derle
-        run: yes | flet build apk --arch arm64-v8a -v
+        run: flet build apk --arch arm64-v8a -v
 
-      - name: APK Icine WhatsApp/Dosya Izinlerini Enjekte Et ve Imzala
+      - name: APK Icine WhatsApp ve Dosya Izinlerini Ekle
         run: |
           sudo apt-get update && sudo apt-get install -y apktool apksigner zipalign
           APK_FILE=$(find build/apk -name "*.apk" | head -n 1)
