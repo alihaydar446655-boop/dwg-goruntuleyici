@@ -9,33 +9,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Kodlari Al
-        uses: actions/checkout@v4
-
-      - name: Java Kur
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      - name: Python Kur
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
-      - name: Flutter Kur
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-
-      - name: Flet Yukle
-        run: pip install flet
-
-      - name: Android APK Derle
-        run: flet build apk -v
-
-      - name: APK Dosyasini Hazirla
-        uses: actions/upload-artifact@v4
+      - run: pip install flet
+      - run: flet build apk -v
+      - uses: actions/upload-artifact@v4
         with:
           name: Mobil-CAD-Android-APK
           path: build/apk/*.apk
