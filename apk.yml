@@ -1,40 +1,69 @@
-import os
+name: Android APK Uretici
 
-masaustu = os.path.join(os.path.expanduser("~"), "Desktop")
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-icerik = (
-    "name: Android APK Uretici\n\n"
-    "on:\n"
-    "  push:\n"
-    "    branches: [ main ]\n"
-    "  workflow_dispatch:\n\n"
-    "jobs:\n"
-    "  build:\n"
-    "    runs-on: ubuntu-latest\n"
-    "    env:\n"
-    "      FLET_CLI_NO_PROMPT: 'true'\n"
-    "      CI: 'true'\n"
-    "    steps:\n"
-    "      - uses: actions/checkout@v4\n"
-    "      - uses: actions/setup-java@v4\n"
-    "        with:\n"
-    "          distribution: 'temurin'\n"
-    "          java-version: '17'\n"
-    "      - uses: actions/setup-python@v5\n"
-    "        with:\n"
-    "          python-version: '3.12'\n"
-    "      - uses: subosito/flutter-action@v2\n"
-    "        with:\n"
-    "          flutter-version: '3.47.9'\n"
-    "      - run: pip install flet\n"
-    "      - run: yes | flet build apk -v\n"
-    "      - uses: actions/upload-artifact@v4\n"
-    "        with:\n"
-    "          name: Mobil-CAD-Android-APK\n"
-    "          path: build/apk/*.apk\n"
-)
+permissions:
+  contents: write
 
-with open(os.path.join(masaustu, "apk.yml"), "w", encoding="utf-8") as f:
-    f.write(icerik)
-
-print("KUSURSUZ! Masaustundeki apk.yml dosyasi sifir hatayla hazirlandi.")
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      FLET_CLI_NO_PROMPT: 'true'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+      - run: pip install flet
+      - name: AndroidManifest Intent-Filter Enjeksiyonu
+        run: |
+          flet build apk --no-pub -v || true
+          MANIFEST=$(find build/flutter/android -name "AndroidManifest.xml" | head -n 1)
+          if [ -n "$MANIFEST" ]; then
+            python3 -c '
+          import sys
+          path = sys.argv[1]
+          with open(path, "r") as f:
+              content = f.read()
+          intent = """
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+          """
+          if "android.intent.action.SEND" not in content:
+              content = content.replace("</activity>", intent + "\n        </activity>", 1)
+              with open(path, "w") as f:
+                  f.write(content)
+              print("Intent-filter basariyla eklendi:", path)
+          ' "$MANIFEST"
+          fi
+      - name: APK Derle
+        run: yes | flet build apk -v
+      - name: GitHub Releases Hizli Indirme Yukle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.3-${{ github.run_number }}
+          name: Mobil CAD Goruntuleyici v2.3 (Build ${{ github.run_number }})
+          files: build/apk/*.apk
