@@ -1,5 +1,19 @@
 [project]
 name = "dwg-goruntuleyici"
-version = "1.0.0"
+version = "2.0.0"
+description = "Mobil CAD ve DWG Goruntuleyici"
 requires-python = ">=3.10"
 dependencies = ["flet", "ezdxf"]
+
+[tool.flet.android]
+package_name = "com.mobilcad.dwgviewer"
+
+[[tool.flet.android.intent_filter]]
+action = "android.intent.action.VIEW"
+category = ["android.intent.category.DEFAULT", "android.intent.category.BROWSABLE"]
+data = [
+    { scheme = "file", mimeType = "*/*", pathPattern = ".*\\.dwg" },
+    { scheme = "content", mimeType = "*/*", pathPattern = ".*\\.dwg" },
+    { scheme = "file", mimeType = "*/*", pathPattern = ".*\\.dxf" },
+    { scheme = "content", mimeType = "*/*", pathPattern = ".*\\.dxf" }
+]
