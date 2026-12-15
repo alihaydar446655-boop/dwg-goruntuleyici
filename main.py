@@ -1,20 +1,22 @@
-import math
+import os
+import shutil
+import urllib.parse
 import flet as ft
 import flet.canvas as cv
 import ezdxf
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v2.0"
+    sayfa.title = "Mobil CAD v2.3"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 8
 
     sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v2.0", color="white", size=17),
+        title=ft.Text("Mobil CAD Görüntüleyici v2.3", color="white", size=17),
         bgcolor="#1E1E1E",
     )
 
-    durum = ft.Text("Çizim dosyanızı seçin veya Dosyalarım'dan paylaşın", size=13, color="#B0BEC5")
+    durum = ft.Text("Çizim dosyanızı seçin veya WhatsApp / Dosyalarım'dan paylaşın", size=13, color="#B0BEC5")
     cizim_tuvali = cv.Canvas(shapes=[], width=1200, height=1200)
 
     dokunmatik_alan = ft.InteractiveViewer(
@@ -101,17 +103,29 @@ def main(sayfa: ft.Page):
     def dosya_ac_kontrol(yol, ad=""):
         if not yol:
             return
-        if (ad or yol).lower().endswith(".dwg"):
-            durum.value = "DWG tespit edildi: İnternetsiz motor (LibreDWG) paketi 3. adımda bağlanacak; şimdilik DXF seçin."
+        temiz_yol = urllib.parse.unquote(yol)
+        if temiz_yol.startswith("file://"):
+            temiz_yol = temiz_yol[7:]
+
+        dosya_adi = ad or os.path.basename(temiz_yol)
+        if dosya_adi.lower().endswith(".dwg"):
+            durum.value = "DWG tespit edildi: İnternetsiz motor (LibreDWG) 3. adımda bağlanacak; şimdilik DXF seçin."
             sayfa.update()
             return
-        durum.value = f"Açılıyor: {ad or yol}..."
+
+        durum.value = f"Açılıyor: {dosya_adi}..."
         sayfa.update()
         try:
-            cizimi_isle(yol)
+            cizimi_isle(temiz_yol)
         except Exception as err:
-            durum.value = f"Okuma hatası: {err}"
+            durum.value = f"Okuma hatası ({dosya_adi}): {err}"
             sayfa.update()
+
+    def disaridan_gelen_dosya(e):
+        if sayfa.route and sayfa.route != "/":
+            dosya_ac_kontrol(sayfa.route)
+
+    sayfa.on_route_change = disaridan_gelen_dosya
 
     async def dosya_sec(e):
         dosyalar = await ft.FilePicker().pick_files(
@@ -129,5 +143,8 @@ def main(sayfa: ft.Page):
     )
 
     sayfa.add(sec_butonu, durum, ft.Divider(color="#333333"), dokunmatik_alan)
+
+    if sayfa.route and sayfa.route != "/":
+        dosya_ac_kontrol(sayfa.route)
 
 ft.run(main)
