@@ -1,0 +1,9 @@
+[project]
+name = "dwg-goruntuleyici"
+version = "1.0.0"
+description = "Mobil CAD Goruntuleyici"
+requires-python = ">=3.10"
+dependencies = [
+    "flet",
+    "ezdxf"
+]
