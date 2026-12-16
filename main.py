@@ -1,3 +1,5 @@
+import os, tempfile
+os.environ.setdefault("XDG_CACHE_HOME", tempfile.gettempdir())
 import os
 import re
 import hashlib
@@ -374,6 +376,39 @@ def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
         raise RuntimeError("DWG dosyası DXF formatına dönüştürülemedi.")
     return hedef_dxf
 
+
+def main(sayfa: ft.Page):
+    sayfa.title = "Mobil CAD Görüntüleyici v6.0"
+    sayfa.theme_mode = ft.ThemeMode.DARK
+    sayfa.bgcolor = "#121212"
+    sayfa.padding = 12
+    sayfa.horizontal_alignment = ft.CrossAxisAlignment.CENTER
+
+    durum = ft.Text(
+        "DWG veya DXF dosyası seçin ya da WhatsApp'tan paylaşın.",
+        size=13,
+        color="#B0BEC5",
+        text_align=ft.TextAlign.CENTER,
+    )
+
+    cizim_tuvali = cv.Canvas(
+        shapes=[],
+        width=1000,
+        height=1000,
+    )
+
+    dokunmatik_alan = ft.InteractiveViewer(
+        min_scale=0.5,
+        max_scale=20.0,
+        boundary_margin=ft.margin.all(200),
+        content=ft.Container(
+            content=cizim_tuvali,
+            bgcolor="#1A1A1A",
+            border_radius=8,
+        ),
+        expand=True,
+        visible=False,
+    )
 
     def cizimi_isle(dosya_yolu):
         doc = ezdxf.readfile(dosya_yolu)
