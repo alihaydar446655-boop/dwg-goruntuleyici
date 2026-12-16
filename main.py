@@ -391,13 +391,13 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
     raise RuntimeError("DWG dosyası dönüştürülemedi.")
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v4.4"
+    sayfa.title = "Mobil CAD v4.5"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 8
 
     sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v4.4", color="white", size=17),
+        title=ft.Text("Mobil CAD Görüntüleyici v4.5", color="white", size=17),
         bgcolor="#1E1E1E",
     )
 

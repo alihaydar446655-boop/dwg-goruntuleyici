@@ -36,7 +36,7 @@ jobs:
         id: cache-libredwg
         uses: actions/cache@v4
         with:
-          path: native_libs/arm64-v8a/libdwg2dxf.so
+          path: /tmp/native_libs/arm64-v8a/libdwg2dxf.so
           key: libredwg-arm64-v1
 
       - name: Android ARM64 dwg2dxf Motoru Derle
@@ -57,9 +57,9 @@ jobs:
           make -j$(nproc) -C src
           make -j$(nproc) -C programs dwg2dxf
           $STRIP programs/dwg2dxf
-          mkdir -p "$GITHUB_WORKSPACE/native_libs/arm64-v8a"
-          cp programs/dwg2dxf "$GITHUB_WORKSPACE/native_libs/arm64-v8a/libdwg2dxf.so"
-          chmod 755 "$GITHUB_WORKSPACE/native_libs/arm64-v8a/libdwg2dxf.so"
+          mkdir -p "/tmp/native_libs/arm64-v8a"
+          cp programs/dwg2dxf "$GITHUB_WORKSPACE//tmp/native_libs/arm64-v8a/libdwg2dxf.so"
+          chmod 755 "$GITHUB_WORKSPACE//tmp/native_libs/arm64-v8a/libdwg2dxf.so"
 
       - name: Flet ve Paketleri Kur
         run: pip install flet ezdxf
@@ -73,7 +73,7 @@ jobs:
           APK_FILE=$(find build/apk -name "*.apk" | head -n 1)
           apktool d -f "$APK_FILE" -o unpacked_apk
           mkdir -p unpacked_apk/lib/arm64-v8a
-          cp native_libs/arm64-v8a/libdwg2dxf.so unpacked_apk/lib/arm64-v8a/libdwg2dxf.so
+          cp /tmp/native_libs/arm64-v8a/libdwg2dxf.so unpacked_apk/lib/arm64-v8a/libdwg2dxf.so
           python3 -c '
           with open("unpacked_apk/AndroidManifest.xml", "r", encoding="utf-8") as f:
               xml = f.read()
