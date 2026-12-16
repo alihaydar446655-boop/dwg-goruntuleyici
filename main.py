@@ -294,44 +294,18 @@ def _yerel_dosya_yolunu_coz(yol, ad=""):
 
     return temiz_yol, ad or os.path.basename(temiz_yol)
 
-def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
-    gecici_dizin = tempfile.gettempdir()
-    dosya_adi = os.path.splitext(os.path.basename(dwg_yolu))[0]
-    if not dwg_yolu or str(dwg_yolu) == "None" or not os.path.exists(str(dwg_yolu)):
-        intent_uri = ""
-        try:
-            intent_uri = _android_intent_uri_al()
-        except Exception:
-            pass
-        if intent_uri:
-            try:
-                kopya = _content_uri_onbellege_kopyala(intent_uri)
-                if kopya and os.path.exists(kopya):
-                    dwg_yolu = kopya
-            except Exception:
-                pass
-    if not dwg_yolu or str(dwg_yolu) == "None" or not os.path.exists(str(dwg_yolu)):
-        raise FileNotFoundError(f"Gecersiz veya bulunamayan DWG yolu: {dwg_yolu}")
-
-    hedef_dxf = os.path.join(gecici_dizin, f"{dosya_adi}_converted.dxf")
-
-    if os.path.exists(hedef_dxf):
-        return hedef_dxf
-
 def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
     try:
         from jnius import autoclass
-        PythonActivity = autoclass("org.kivy.android.PythonActivity")
-        activity = PythonActivity.mActivity
-        if activity is None:
-            for cls_name in ("com.flet.flet.MainActivity", "io.flutter.embedding.android.FlutterActivity"):
-                try:
-                    cls = autoclass(cls_name)
-                    activity = getattr(cls, "mActivity", None) or getattr(cls, "currentActivity", None)
-                    if activity:
-                        break
-                except Exception:
-                    pass
+        activity = None
+        for cls_name in ("org.kivy.android.PythonActivity", "com.flet.flet.MainActivity", "io.flutter.embedding.android.FlutterActivity"):
+            try:
+                cls = autoclass(cls_name)
+                activity = getattr(cls, "mActivity", None) or getattr(cls, "currentActivity", None)
+                if activity:
+                    break
+            except Exception:
+                pass
         if activity is None:
             ActivityThread = autoclass("android.app.ActivityThread")
             app = ActivityThread.currentApplication()
@@ -356,6 +330,18 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
         pass
     return ""
 
+
+def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
+    if not dwg_yolu or str(dwg_yolu).strip() in ("", "None") or not os.path.exists(str(dwg_yolu)):
+        raise FileNotFoundError(f"Gecersiz veya bulunamayan DWG yolu: {dwg_yolu}")
+
+    gecici_dizin = tempfile.gettempdir()
+    dosya_adi = os.path.splitext(os.path.basename(dwg_yolu))[0]
+    hedef_dxf = os.path.join(gecici_dizin, f"{dosya_adi}_converted.dxf")
+
+    if os.path.exists(hedef_dxf):
+        return hedef_dxf
+
     uygulama_dizini = os.path.dirname(os.path.abspath(__file__))
     olasi_yollar = [
         _android_native_lib_yolu("libdwg2dxf.so"),
@@ -368,7 +354,7 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
 
     motor = next((y for y in olasi_yollar if y and os.path.exists(y)), None)
     if not motor:
-        raise RuntimeError("Yerleşik CAD motoru bulunamadı.")
+        raise RuntimeError("Yerleşik CAD motoru (libdwg2dxf.so) bulunamadı.")
 
     try:
         os.chmod(motor, 0o755)
@@ -384,35 +370,12 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
         startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 
     subprocess.run([motor, dwg_yolu, "-o", hedef_dxf], check=True, startupinfo=startupinfo)
+    if not os.path.exists(hedef_dxf):
+        raise RuntimeError("DWG dosyası DXF formatına dönüştürülemedi.")
+    return hedef_dxf
 
-    if os.path.exists(hedef_dxf):
-        return hedef_dxf
 
-    raise RuntimeError("DWG dosyası dönüştürülemedi.")
-
-def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v5.3"
-    sayfa.theme_mode = ft.ThemeMode.DARK
-    sayfa.bgcolor = "#121212"
-    sayfa.padding = 8
-
-    sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v5.3", color="white", size=17),
-        bgcolor="#1E1E1E",
-    )
-
-    durum = ft.Text("DWG veya DXF dosyanızı seçin ya da WhatsApp'tan paylaşın", size=13, color="#B0BEC5")
-    cizim_tuvali = cv.Canvas(shapes=[], width=1200, height=1200)
-
-    dokunmatik_alan = ft.InteractiveViewer(
-        min_scale=0.1,
-        max_scale=25.0,
-        content=cizim_tuvali,
-        expand=True,
-        visible=False
-    )
-
-    def cizimi_isle(dosya_yolu):
+def cizimi_isle(dosya_yolu):
         doc = ezdxf.readfile(dosya_yolu)
         msp = doc.modelspace()
         sekiller = []
