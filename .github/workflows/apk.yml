@@ -40,14 +40,8 @@ jobs:
       - name: Surum Numarasini Oku
         id: app_version
         run: |
-          VERSION=$(python3 -c '
-          import re
-          with open("main.py", "r", encoding="utf-8") as f:
-              text = f.read()
-          m = re.search(r"sayfa\.title\s*=\s*"[^"]*?(v\d+(?:\.\d+)+)", text) or re.search(r"v\d+(?:\.\d+)+", text)
-          print(m.group(1 if m and m.lastindex else 0) if m else "v4.0")
-          ')
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          VERSION=$(grep -oE 'v[0-9]+\.[0-9]+' main.py | head -n 1)
+          echo "version=${VERSION:-v4.0}" >> "$GITHUB_OUTPUT"
 
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
