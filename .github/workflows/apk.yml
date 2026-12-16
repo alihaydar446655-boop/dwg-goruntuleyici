@@ -46,7 +46,7 @@ jobs:
           echo "NDK_BIN=$NDK_BIN"
           echo "CLANG_BIN=$CLANG_BIN"
           rm -rf /tmp/libredwg
-          git clone --depth 1 https://github.com /tmp/libredwg
+          git clone --depth 1 https://github.com/LibreDWG/libredwg.git /tmp/libredwg
           cd /tmp/libredwg
           sh ./autogen.sh
           export CC="$CLANG_BIN"
