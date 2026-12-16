@@ -391,13 +391,13 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
     raise RuntimeError("DWG dosyası dönüştürülemedi.")
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v3.9"
+    sayfa.title = "Mobil CAD v4.0"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 8
 
     sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v3.9", color="white", size=17),
+        title=ft.Text("Mobil CAD Görüntüleyici v4.0", color="white", size=17),
         bgcolor="#1E1E1E",
     )
 
@@ -493,8 +493,36 @@ def main(sayfa: ft.Page):
 
     son_islenen_intent_uri = None
 
+    def _dosya_adiyla_telefonda_ara(dosya_adi):
+        if not dosya_adi:
+            return ""
+        aranan_klasorler = [
+            "/storage/emulated/0/Download",
+            "/storage/emulated/0/Documents",
+            "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents",
+            "/storage/emulated/0/WhatsApp/Media/WhatsApp Documents",
+            "/storage/emulated/0/Telegram/Telegram Documents",
+            "/storage/emulated/0"
+        ]
+        for kok in aranan_klasorler:
+            if not os.path.exists(kok):
+                continue
+            dogrudan = os.path.join(kok, dosya_adi)
+            if os.path.exists(dogrudan):
+                return dogrudan
+            for root, _, files in os.walk(kok):
+                if dosya_adi in files:
+                    return os.path.join(root, dosya_adi)
+        return ""
+
     def dosya_ac_kontrol(yol, ad=""):
-        if not yol:
+        if (not yol or str(yol) == "None") and ad:
+            bulunan = _dosya_adiyla_telefonda_ara(ad)
+            if bulunan:
+                yol = bulunan
+        if not yol or str(yol) == "None":
+            durum.value = f"Dosya yolu alınamadı ({ad}). Lütfen Dosyalarım veya WhatsApp üzerinden 'Birlikte Aç' ile açın."
+            sayfa.update()
             return
         dosya_adi = ad or os.path.basename(urllib.parse.unquote(str(yol)))
         try:
