@@ -3,7 +3,7 @@ name = "dwg-goruntuleyici"
 version = "2.0.0"
 description = "Mobil CAD ve DWG Goruntuleyici"
 requires-python = ">=3.10"
-dependencies = ["flet", "ezdxf"]
+dependencies = ["pyjnius", "flet", "ezdxf"]
 
 [tool.flet.android]
 package_name = "com.mobilcad.dwgviewer"
