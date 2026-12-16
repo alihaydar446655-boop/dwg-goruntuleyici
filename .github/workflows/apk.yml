@@ -38,7 +38,15 @@ jobs:
       - name: APK Derle
         run: flet build apk --arch arm64-v8a -v
 
+      - name: LibreDWG ARM64 Onbellek Kontrolu
+        id: cache-libredwg
+        uses: actions/cache@v4
+        with:
+          path: native_libs/arm64-v8a/libdwg2dxf.so
+          key: libredwg-arm64-v1
+
       - name: Android ARM64 dwg2dxf Motoru Derle
+        if: steps.cache-libredwg.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config texinfo git build-essential
           NDK_BIN=$(find "$HOME/Android" /usr/local/lib/android -path "*/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin" 2>/dev/null | sort -V | tail -n 1)
