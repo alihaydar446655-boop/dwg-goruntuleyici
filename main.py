@@ -378,7 +378,7 @@ def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
 
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD Görüntüleyici v6.0"
+    sayfa.title = "Mobil CAD Görüntüleyici v6.1"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 12
@@ -400,7 +400,7 @@ def main(sayfa: ft.Page):
     dokunmatik_alan = ft.InteractiveViewer(
         min_scale=0.5,
         max_scale=20.0,
-        boundary_margin=ft.margin.all(200),
+        boundary_margin=ft.Margin.all(200),
         content=ft.Container(
             content=cizim_tuvali,
             bgcolor="#1A1A1A",
