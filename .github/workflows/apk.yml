@@ -75,9 +75,22 @@ jobs:
           apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "$APK_FILE" aligned.apk
           apksigner verify "$APK_FILE"
 
+      - name: Surum Numarasini Oku
+        id: app_version
+        run: |
+          VERSION=$(python3 -c '
+          import re
+          with open("main.py", "r", encoding="utf-8") as f:
+              text = f.read()
+          m = re.search(r"sayfa\.title\s*=\s*\"[^\"]*?(v\d+(?:\.\d+)+)", text) or re.search(r"v\d+(?:\.\d+)+", text)
+          print(m.group(1 if m and m.lastindex else 0) if m else "v0.0")
+          ')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Okunan surum: $VERSION"
+
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.3-${{ github.run_number }}
-          name: Mobil CAD Goruntuleyici v3.3 (Build ${{ github.run_number }})
+          tag_name: ${{ steps.app_version.outputs.version }}-${{ github.run_number }}
+          name: Mobil CAD Goruntuleyici ${{ steps.app_version.outputs.version }} (Build ${{ github.run_number }})
           files: build/apk/*.apk
