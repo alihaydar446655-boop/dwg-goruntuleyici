@@ -391,13 +391,13 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
     raise RuntimeError("DWG dosyası dönüştürülemedi.")
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v4.1"
+    sayfa.title = "Mobil CAD v4.2"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 8
 
     sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v4.1", color="white", size=17),
+        title=ft.Text("Mobil CAD Görüntüleyici v4.2", color="white", size=17),
         bgcolor="#1E1E1E",
     )
 
@@ -516,17 +516,23 @@ def main(sayfa: ft.Page):
         return ""
 
     def dosya_ac_kontrol(yol, ad=""):
-        if (not yol or str(yol) == "None") and ad:
+        yol_str = "" if yol is None else str(yol).strip()
+        if yol_str in ("", "None", "null"):
+            yol_str = ""
+
+        if not yol_str and ad:
             bulunan = _dosya_adiyla_telefonda_ara(ad)
             if bulunan:
-                yol = bulunan
-        if not yol or str(yol) == "None":
-            durum.value = f"Dosya yolu alınamadı ({ad}). Lütfen Dosyalarım veya WhatsApp üzerinden 'Birlikte Aç' ile açın."
+                yol_str = bulunan
+
+        if not yol_str:
+            durum.value = f"Dosya yolu alınamadı ({ad}). Lütfen Dosyalarım veya WhatsApp'tan 'Birlikte Aç' ile açın."
             sayfa.update()
             return
-        dosya_adi = ad or os.path.basename(urllib.parse.unquote(str(yol)))
+
+        dosya_adi = ad or os.path.basename(urllib.parse.unquote(yol_str))
         try:
-            yerel_yol, gercek_ad = _yerel_dosya_yolunu_coz(yol, ad=ad)
+            yerel_yol, gercek_ad = _yerel_dosya_yolunu_coz(yol_str, ad=ad)
             dosya_adi = gercek_ad or dosya_adi
 
             islenen_yol = yerel_yol
@@ -552,35 +558,7 @@ def main(sayfa: ft.Page):
 
     sayfa.on_route_change = disaridan_gelen_dosya
 
-    def _android_native_dosya_sec(callback):
-        try:
-            from jnius import autoclass
-            Intent = autoclass("android.content.Intent")
-            PythonActivity = autoclass("org.kivy.android.PythonActivity")
-            activity = PythonActivity.mActivity
-            if activity is None:
-                for cls_name in ("com.flet.flet.MainActivity", "io.flutter.embedding.android.FlutterActivity"):
-                    try:
-                        cls = autoclass(cls_name)
-                        activity = getattr(cls, "mActivity", None) or getattr(cls, "currentActivity", None)
-                        if activity:
-                            break
-                    except Exception:
-                        pass
-            if activity is None:
-                return False
-            intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-            intent.addCategory(Intent.CATEGORY_OPENABLE)
-            intent.setType("*/*")
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            activity.startActivityForResult(intent, 44665)
-            return True
-        except Exception:
-            return False
-
     async def dosya_sec(e):
-        if _android_native_dosya_sec(lambda uri_str: dosya_ac_kontrol(uri_str)):
-            return
         dosyalar = await ft.FilePicker().pick_files(
             file_type=ft.FilePickerFileType.ANY,
             with_data=True
@@ -597,10 +575,6 @@ def main(sayfa: ft.Page):
                 with open(hedef_yol, "wb") as out_f:
                     out_f.write(secilen_veri)
                 secilen_yol = hedef_yol
-            if not secilen_yol or str(secilen_yol) == "None":
-                durum.value = "Lütfen DWG dosyasını WhatsApp veya Dosyalarım uygulamasından 'Birlikte Aç / Paylaş' ile açın."
-                sayfa.update()
-                return
             dosya_ac_kontrol(secilen_yol, secilen_ad)
 
     sec_butonu = ft.Button(
