@@ -40,7 +40,7 @@ jobs:
 
       - name: APK Icine WhatsApp ve Dosya Izinlerini Ekle
         run: |
-          sudo apt-get update && sudo apt-get install -y apktool aapt2 zipalign apksigner
+          sudo apt-get update && sudo apt-get install -y apktool apksigner zipalign
           APK_FILE=$(find build/apk -name "*.apk" | head -n 1)
           apktool d -f "$APK_FILE" -o unpacked_apk
           python3 -c '
@@ -67,7 +67,8 @@ jobs:
                   f.write(xml)
               print("DOGRULANDI: AndroidManifest.xml icine SEND ve VIEW izinleri yazildi!")
           '
-          apktool b --use-aapt2 --aapt "$(which aapt2)" unpacked_apk -o unsigned.apk
+          AAPT2_BIN=$(find "$HOME/Android" /usr/local/lib/android -name "aapt2" 2>/dev/null | head -n 1)
+          apktool b --use-aapt2 -a "$AAPT2_BIN" unpacked_apk -o unsigned.apk
           zipalign -p -f 4 unsigned.apk aligned.apk
           rm -f debug.keystore
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
@@ -77,6 +78,6 @@ jobs:
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1-${{ github.run_number }}
-          name: Mobil CAD Goruntuleyici v3.1 (Build ${{ github.run_number }})
+          tag_name: v3.3-${{ github.run_number }}
+          name: Mobil CAD Goruntuleyici v3.3 (Build ${{ github.run_number }})
           files: build/apk/*.apk
