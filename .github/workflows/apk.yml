@@ -46,7 +46,7 @@ jobs:
           NDK_BIN=$(find "$HOME/Android" /usr/local/lib/android -path "*/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin" 2>/dev/null | sort -V | tail -n 1)
           CLANG_BIN=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -E 'android[0-9]+-clang$' | sort -V | head -n 1)
           rm -rf /tmp/libredwg
-          git clone --depth 1 https://github.com /tmp/libredwg
+          git clone --depth 1 https://github.com/LibreDWG/libredwg.git /tmp/libredwg
           cd /tmp/libredwg
           sh ./autogen.sh
           export CC="$CLANG_BIN"
