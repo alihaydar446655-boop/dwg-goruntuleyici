@@ -297,6 +297,22 @@ def _yerel_dosya_yolunu_coz(yol, ad=""):
 def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
     gecici_dizin = tempfile.gettempdir()
     dosya_adi = os.path.splitext(os.path.basename(dwg_yolu))[0]
+    if not dwg_yolu or str(dwg_yolu) == "None" or not os.path.exists(str(dwg_yolu)):
+        intent_uri = ""
+        try:
+            intent_uri = _android_intent_uri_al()
+        except Exception:
+            pass
+        if intent_uri:
+            try:
+                kopya = _content_uri_onbellege_kopyala(intent_uri)
+                if kopya and os.path.exists(kopya):
+                    dwg_yolu = kopya
+            except Exception:
+                pass
+    if not dwg_yolu or str(dwg_yolu) == "None" or not os.path.exists(str(dwg_yolu)):
+        raise FileNotFoundError(f"Gecersiz veya bulunamayan DWG yolu: {dwg_yolu}")
+
     hedef_dxf = os.path.join(gecici_dizin, f"{dosya_adi}_converted.dxf")
 
     if os.path.exists(hedef_dxf):
@@ -375,13 +391,13 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
     raise RuntimeError("DWG dosyası dönüştürülemedi.")
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v3.5"
+    sayfa.title = "Mobil CAD v3.6"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 8
 
     sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v3.5", color="white", size=17),
+        title=ft.Text("Mobil CAD Görüntüleyici v3.6", color="white", size=17),
         bgcolor="#1E1E1E",
     )
 
