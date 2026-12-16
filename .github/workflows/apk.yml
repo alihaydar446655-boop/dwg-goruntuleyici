@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      FLET_CLI_NO_PROMPT: 'true'
+      CI: 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -19,29 +22,94 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Hizli Paketleme (Temel APK Uzerine main.py Gomer)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          cache: true
+
+      - name: LibreDWG ARM64 Onbellek Kontrolu
+        id: cache-libredwg
+        uses: actions/cache@v4
+        with:
+          path: native_libs/arm64-v8a/libdwg2dxf.so
+          key: libredwg-arm64-v1
+
+      - name: Android ARM64 dwg2dxf Motoru Derle
+        if: steps.cache-libredwg.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config texinfo git build-essential
+          NDK_BIN=$(find "$HOME/Android" /usr/local/lib/android -path "*/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin" 2>/dev/null | sort -V | tail -n 1)
+          CLANG_BIN=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -E 'android[0-9]+-clang$' | sort -V | head -n 1)
+          rm -rf /tmp/libredwg
+          git clone --depth 1 https://github.com /tmp/libredwg
+          cd /tmp/libredwg
+          sh ./autogen.sh
+          export CC="$CLANG_BIN"
+          export AR="$NDK_BIN/llvm-ar"
+          export RANLIB="$NDK_BIN/llvm-ranlib"
+          export STRIP="$NDK_BIN/llvm-strip"
+          ./configure --host=aarch64-linux-android --disable-shared --enable-static --disable-bindings --disable-write
+          make -j$(nproc) -C src
+          make -j$(nproc) -C programs dwg2dxf
+          $STRIP programs/dwg2dxf
+          mkdir -p "$GITHUB_WORKSPACE/native_libs/arm64-v8a"
+          cp programs/dwg2dxf "$GITHUB_WORKSPACE/native_libs/arm64-v8a/libdwg2dxf.so"
+          chmod 755 "$GITHUB_WORKSPACE/native_libs/arm64-v8a/libdwg2dxf.so"
+
+      - name: Flet ve Paketleri Kur
+        run: pip install flet ezdxf
+
+      - name: APK Derle
+        run: flet build apk --arch arm64-v8a -v
+
+      - name: APK Icine Motor ve WhatsApp Izinlerini Ekle
         run: |
           sudo apt-get update && sudo apt-get install -y apktool apksigner zipalign
-          mkdir -p base_dl build/apk
-          gh release download --repo "${{ github.repository }}" --pattern "*.apk" --dir base_dl --clobber
-          BASE_APK=$(find base_dl -name "*.apk" | head -n 1)
-          echo "Temel APK: $BASE_APK"
-          apktool d -f "$BASE_APK" -o unpacked_apk
-          python3 .github/scripts/patch_apk.py
+          APK_FILE=$(find build/apk -name "*.apk" | head -n 1)
+          apktool d -f "$APK_FILE" -o unpacked_apk
+          mkdir -p unpacked_apk/lib/arm64-v8a
+          cp native_libs/arm64-v8a/libdwg2dxf.so unpacked_apk/lib/arm64-v8a/libdwg2dxf.so
+          python3 -c '
+          with open("unpacked_apk/AndroidManifest.xml", "r", encoding="utf-8") as f:
+              xml = f.read()
+          intent_xml = """
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="file"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+          """
+          if "android.intent.action.SEND" not in xml:
+              xml = xml.replace("</activity>", intent_xml + "\n        </activity>", 1)
+              with open("unpacked_apk/AndroidManifest.xml", "w", encoding="utf-8") as f:
+                  f.write(xml)
+          '
           AAPT2_BIN=$(find "$HOME/Android" /usr/local/lib/android -name "aapt2" 2>/dev/null | head -n 1)
           apktool b --use-aapt2 -a "$AAPT2_BIN" unpacked_apk -o unsigned.apk
           zipalign -p -f 4 unsigned.apk aligned.apk
+          rm -f debug.keystore
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "build/apk/mobil-cad-v4.2.apk" aligned.apk
-          apksigner verify "build/apk/mobil-cad-v4.2.apk"
+          apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "$APK_FILE" aligned.apk
+          apksigner verify "$APK_FILE"
 
       - name: Surum Numarasini Oku
         id: app_version
         run: |
           VERSION=$(grep -oE 'v[0-9]+\.[0-9]+' main.py | head -n 1)
-          echo "version=${VERSION:-v4.1}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION:-v4.3}" >> "$GITHUB_OUTPUT"
 
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
