@@ -58,8 +58,8 @@ jobs:
           make -j$(nproc) -C programs dwg2dxf
           $STRIP programs/dwg2dxf
           mkdir -p "/tmp/native_libs/arm64-v8a"
-          cp programs/dwg2dxf "$GITHUB_WORKSPACE//tmp/native_libs/arm64-v8a/libdwg2dxf.so"
-          chmod 755 "$GITHUB_WORKSPACE//tmp/native_libs/arm64-v8a/libdwg2dxf.so"
+          cp programs/dwg2dxf "/tmp/native_libs/arm64-v8a/libdwg2dxf.so"
+          chmod 755 "/tmp/native_libs/arm64-v8a/libdwg2dxf.so"
 
       - name: Flet ve Paketleri Kur
         run: pip install flet ezdxf
