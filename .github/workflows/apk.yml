@@ -40,10 +40,9 @@ jobs:
 
       - name: APK Icine WhatsApp ve Dosya Izinlerini Ekle
         run: |
-          sudo apt-get update && sudo apt-get install -y apksigner zipalign wget
-          wget -q https://github.com -O apktool.jar
+          sudo apt-get update && sudo apt-get install -y apktool aapt2 zipalign apksigner
           APK_FILE=$(find build/apk -name "*.apk" | head -n 1)
-          java -jar apktool.jar d -f "$APK_FILE" -o unpacked_apk
+          apktool d -f "$APK_FILE" -o unpacked_apk
           python3 -c '
           with open("unpacked_apk/AndroidManifest.xml", "r", encoding="utf-8") as f:
               xml = f.read()
@@ -68,10 +67,12 @@ jobs:
                   f.write(xml)
               print("DOGRULANDI: AndroidManifest.xml icine SEND ve VIEW izinleri yazildi!")
           '
-          java -jar apktool.jar b --use-aapt2 unpacked_apk -o unsigned.apk
+          apktool b --use-aapt2 --aapt "$(which aapt2)" unpacked_apk -o unsigned.apk
           zipalign -p -f 4 unsigned.apk aligned.apk
+          rm -f debug.keystore
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "$APK_FILE" aligned.apk
+          apksigner verify "$APK_FILE"
 
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
