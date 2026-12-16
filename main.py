@@ -391,13 +391,13 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
     raise RuntimeError("DWG dosyası dönüştürülemedi.")
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v3.6"
+    sayfa.title = "Mobil CAD v3.7"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 8
 
     sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v3.6", color="white", size=17),
+        title=ft.Text("Mobil CAD Görüntüleyici v3.7", color="white", size=17),
         bgcolor="#1E1E1E",
     )
 
@@ -526,10 +526,22 @@ def main(sayfa: ft.Page):
 
     async def dosya_sec(e):
         dosyalar = await ft.FilePicker().pick_files(
-            file_type=ft.FilePickerFileType.ANY
+            file_type=ft.FilePickerFileType.ANY,
+            with_data=True
         )
         if dosyalar:
-            dosya_ac_kontrol(dosyalar[0].path, dosyalar[0].name)
+            secilen = dosyalar[0]
+            secilen_yol = getattr(secilen, "path", None)
+            secilen_ad = getattr(secilen, "name", "") or "secilen_cizim.dwg"
+            secilen_veri = getattr(secilen, "bytes", None)
+            if (not secilen_yol or str(secilen_yol) == "None" or not os.path.exists(str(secilen_yol))) and secilen_veri:
+                gecici_dizin = os.path.join(tempfile.gettempdir(), "mobil_cad_picker")
+                os.makedirs(gecici_dizin, exist_ok=True)
+                hedef_yol = os.path.join(gecici_dizin, secilen_ad)
+                with open(hedef_yol, "wb") as out_f:
+                    out_f.write(secilen_veri)
+                secilen_yol = hedef_yol
+            dosya_ac_kontrol(secilen_yol, secilen_ad)
 
     sec_butonu = ft.Button(
         content="Çizim Dosyası Seç (DWG / DXF)",
