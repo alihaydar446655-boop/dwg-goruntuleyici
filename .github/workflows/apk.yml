@@ -42,11 +42,14 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config texinfo git build-essential
           NDK_BIN=$(find "$HOME/Android" /usr/local/lib/android -path "*/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin" 2>/dev/null | sort -V | tail -n 1)
+          CLANG_BIN=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -E 'android[0-9]+-clang$' | sort -V | head -n 1)
           echo "NDK_BIN=$NDK_BIN"
+          echo "CLANG_BIN=$CLANG_BIN"
+          rm -rf /tmp/libredwg
           git clone --depth 1 https://github.com /tmp/libredwg
           cd /tmp/libredwg
           sh ./autogen.sh
-          export CC="$NDK_BIN/aarch64-linux-android24-clang"
+          export CC="$CLANG_BIN"
           export AR="$NDK_BIN/llvm-ar"
           export RANLIB="$NDK_BIN/llvm-ranlib"
           export STRIP="$NDK_BIN/llvm-strip"
