@@ -38,6 +38,26 @@ jobs:
       - name: APK Derle
         run: flet build apk --arch arm64-v8a -v
 
+      - name: Android ARM64 dwg2dxf Motoru Derle
+        run: |
+          sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config texinfo git build-essential
+          NDK_BIN=$(find "$HOME/Android" /usr/local/lib/android -path "*/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin" 2>/dev/null | sort -V | tail -n 1)
+          echo "NDK_BIN=$NDK_BIN"
+          git clone --depth 1 https://github.com /tmp/libredwg
+          cd /tmp/libredwg
+          sh ./autogen.sh
+          export CC="$NDK_BIN/aarch64-linux-android24-clang"
+          export AR="$NDK_BIN/llvm-ar"
+          export RANLIB="$NDK_BIN/llvm-ranlib"
+          export STRIP="$NDK_BIN/llvm-strip"
+          ./configure --host=aarch64-linux-android --disable-shared --enable-static --disable-bindings --disable-write
+          make -j$(nproc) -C src
+          make -j$(nproc) -C programs dwg2dxf
+          $STRIP programs/dwg2dxf
+          mkdir -p "$GITHUB_WORKSPACE/native_libs/arm64-v8a"
+          cp programs/dwg2dxf "$GITHUB_WORKSPACE/native_libs/arm64-v8a/libdwg2dxf.so"
+          chmod 755 "$GITHUB_WORKSPACE/native_libs/arm64-v8a/libdwg2dxf.so"
+
       - name: APK Icine WhatsApp ve Dosya Izinlerini Ekle
         run: |
           sudo apt-get update && sudo apt-get install -y apktool apksigner zipalign

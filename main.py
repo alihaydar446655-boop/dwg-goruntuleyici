@@ -302,8 +302,48 @@ def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
     if os.path.exists(hedef_dxf):
         return hedef_dxf
 
+def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
+    try:
+        from jnius import autoclass
+        PythonActivity = autoclass("org.kivy.android.PythonActivity")
+        activity = PythonActivity.mActivity
+        if activity is None:
+            for cls_name in ("com.flet.flet.MainActivity", "io.flutter.embedding.android.FlutterActivity"):
+                try:
+                    cls = autoclass(cls_name)
+                    activity = getattr(cls, "mActivity", None) or getattr(cls, "currentActivity", None)
+                    if activity:
+                        break
+                except Exception:
+                    pass
+        if activity is None:
+            ActivityThread = autoclass("android.app.ActivityThread")
+            app = ActivityThread.currentApplication()
+            if app is not None:
+                native_dir = app.getApplicationInfo().nativeLibraryDir
+                yol = os.path.join(str(native_dir), lib_adi)
+                if os.path.exists(yol):
+                    return yol
+        else:
+            native_dir = activity.getApplicationInfo().nativeLibraryDir
+            yol = os.path.join(str(native_dir), lib_adi)
+            if os.path.exists(yol):
+                return yol
+    except Exception:
+        pass
+    try:
+        import glob
+        bulunanlar = glob.glob(f"/data/app/**/lib/arm64/{lib_adi}", recursive=True)
+        if bulunanlar:
+            return bulunanlar[0]
+    except Exception:
+        pass
+    return ""
+
     uygulama_dizini = os.path.dirname(os.path.abspath(__file__))
     olasi_yollar = [
+        _android_native_lib_yolu("libdwg2dxf.so"),
+        os.path.join(uygulama_dizini, "libdwg2dxf.so"),
         os.path.join(uygulama_dizini, "dwg2dxf"),
         os.path.join(uygulama_dizini, "assets", "dwg2dxf"),
         os.path.join(uygulama_dizini, "dwg2dxf.exe"),
@@ -335,13 +375,13 @@ def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
     raise RuntimeError("DWG dosyası dönüştürülemedi.")
 
 def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD v3.4"
+    sayfa.title = "Mobil CAD v3.5"
     sayfa.theme_mode = ft.ThemeMode.DARK
     sayfa.bgcolor = "#121212"
     sayfa.padding = 8
 
     sayfa.appbar = ft.AppBar(
-        title=ft.Text("Mobil CAD Görüntüleyici v3.4", color="white", size=17),
+        title=ft.Text("Mobil CAD Görüntüleyici v3.5", color="white", size=17),
         bgcolor="#1E1E1E",
     )
 
