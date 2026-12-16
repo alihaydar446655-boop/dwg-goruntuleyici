@@ -19,7 +19,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Hizli Paketleme (v3.9 Temel APK Uzerine main.py Gomer)
+      - name: Hizli Paketleme (Temel APK Uzerine main.py Gomer)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -29,35 +29,19 @@ jobs:
           BASE_APK=$(find base_dl -name "*.apk" | head -n 1)
           echo "Temel APK: $BASE_APK"
           apktool d -f "$BASE_APK" -o unpacked_apk
-          find unpacked_apk -name "main.py" -exec cp main.py {} \;
-          python3 -c '
-import glob, zipfile, os, shutil
-for zpath in glob.glob("unpacked_apk/**/*.zip", recursive=True):
-    with zipfile.ZipFile(zpath, "r") as zin:
-        names = zin.namelist()
-    if "main.py" in names:
-        tmp_z = zpath + ".tmp"
-        with zipfile.ZipFile(zpath, "r") as zin, zipfile.ZipFile(tmp_z, "w", zipfile.ZIP_DEFLATED) as zout:
-            for item in zin.infolist():
-                if item.filename == "main.py":
-                    zout.write("main.py", "main.py")
-                else:
-                    zout.writestr(item, zin.read(item.filename))
-        shutil.move(tmp_z, zpath)
-        print("ZIP ICINDEKI main.py GUNCELLENDI:", zpath)
-' 
+          python3 .github/scripts/patch_apk.py
           AAPT2_BIN=$(find "$HOME/Android" /usr/local/lib/android -name "aapt2" 2>/dev/null | head -n 1)
           apktool b --use-aapt2 -a "$AAPT2_BIN" unpacked_apk -o unsigned.apk
           zipalign -p -f 4 unsigned.apk aligned.apk
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "build/apk/mobil-cad-v4.apk" aligned.apk
-          apksigner verify "build/apk/mobil-cad-v4.apk"
+          apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "build/apk/mobil-cad-v4.1.apk" aligned.apk
+          apksigner verify "build/apk/mobil-cad-v4.1.apk"
 
       - name: Surum Numarasini Oku
         id: app_version
         run: |
           VERSION=$(grep -oE 'v[0-9]+\.[0-9]+' main.py | head -n 1)
-          echo "version=${VERSION:-v4.0}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION:-v4.1}" >> "$GITHUB_OUTPUT"
 
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
