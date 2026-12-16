@@ -375,7 +375,7 @@ def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
     return hedef_dxf
 
 
-def cizimi_isle(dosya_yolu):
+    def cizimi_isle(dosya_yolu):
         doc = ezdxf.readfile(dosya_yolu)
         msp = doc.modelspace()
         sekiller = []
