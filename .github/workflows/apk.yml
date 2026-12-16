@@ -67,7 +67,8 @@ jobs:
       - name: APK Derle
         run: |
           ls -la
-          flet build apk --arch arm64-v8a -vv || (find /root/.flet /home/runner/.flet /tmp -name "*.log" -exec tail -n 50 {} + 2>/dev/null; exit 1)
+          ls -la assets 2>/dev/null || true
+          flet build apk --arch arm64-v8a -vv > /tmp/flet_build.log 2>&1 || (grep -iE "error|exception|failed|traceback|could not" /tmp/flet_build.log | tail -n 40; tail -n 40 /tmp/flet_build.log; exit 1)
 
       - name: APK Icine Motor ve WhatsApp Izinlerini Ekle
         run: |
@@ -114,7 +115,7 @@ jobs:
         id: app_version
         run: |
           VERSION=$(grep -oE 'v[0-9]+\.[0-9]+' main.py | head -n 1)
-          echo "version=${VERSION:-v5.7}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION:-v5.8}" >> "$GITHUB_OUTPUT"
 
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
