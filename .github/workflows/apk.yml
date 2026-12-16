@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/native_libs/arm64-v8a/libdwg2dxf.so
-          key: libredwg-arm64-v1
+          key: libredwg-arm64-clean-v2
 
       - name: Android ARM64 dwg2dxf Motoru Derle
         if: steps.cache-libredwg.outputs.cache-hit != 'true'
@@ -46,7 +46,7 @@ jobs:
           NDK_BIN=$(find "$HOME/Android" /usr/local/lib/android -path "*/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin" 2>/dev/null | sort -V | tail -n 1)
           CLANG_BIN=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -E 'android[0-9]+-clang$' | sort -V | head -n 1)
           rm -rf /tmp/libredwg
-          git clone --depth 1 https://github.com/LibreDWG/libredwg.git /tmp/libredwg
+          git clone --depth 1 https://https://github.comLibreDWG/libredwg.git /tmp/libredwg
           cd /tmp/libredwg
           sh ./autogen.sh
           export CC="$CLANG_BIN"
@@ -57,9 +57,9 @@ jobs:
           make -j$(nproc) -C src
           make -j$(nproc) -C programs dwg2dxf
           $STRIP programs/dwg2dxf
-          mkdir -p "/tmp/native_libs/arm64-v8a"
-          cp programs/dwg2dxf "/tmp/native_libs/arm64-v8a/libdwg2dxf.so"
-          chmod 755 "/tmp/native_libs/arm64-v8a/libdwg2dxf.so"
+          mkdir -p /tmp/native_libs/arm64-v8a
+          cp programs/dwg2dxf /tmp/native_libs/arm64-v8a/libdwg2dxf.so
+          chmod 755 /tmp/native_libs/arm64-v8a/libdwg2dxf.so
 
       - name: Flet ve Paketleri Kur
         run: pip install flet ezdxf
@@ -77,6 +77,9 @@ jobs:
           python3 -c '
           with open("unpacked_apk/AndroidManifest.xml", "r", encoding="utf-8") as f:
               xml = f.read()
+          xml = xml.replace("android:extractNativeLibs=\"false\"", "android:extractNativeLibs=\"true\"")
+          if "android:extractNativeLibs" not in xml:
+              xml = xml.replace("<application ", "<application android:extractNativeLibs=\"true\" ", 1)
           intent_xml = """
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -92,13 +95,10 @@ jobs:
                 <data android:mimeType="*/*"/>
             </intent-filter>
           """
-          xml = xml.replace('android:extractNativeLibs="false"', 'android:extractNativeLibs="true"')
-          if "android:extractNativeLibs" not in xml:
-              xml = xml.replace("<application ", '<application android:extractNativeLibs="true" ', 1)
           if "android.intent.action.SEND" not in xml:
               xml = xml.replace("</activity>", intent_xml + "\n        </activity>", 1)
-              with open("unpacked_apk/AndroidManifest.xml", "w", encoding="utf-8") as f:
-                  f.write(xml)
+          with open("unpacked_apk/AndroidManifest.xml", "w", encoding="utf-8") as f:
+              f.write(xml)
           '
           AAPT2_BIN=$(find "$HOME/Android" /usr/local/lib/android -name "aapt2" 2>/dev/null | head -n 1)
           apktool b --use-aapt2 -a "$AAPT2_BIN" unpacked_apk -o unsigned.apk
@@ -112,7 +112,7 @@ jobs:
         id: app_version
         run: |
           VERSION=$(grep -oE 'v[0-9]+\.[0-9]+' main.py | head -n 1)
-          echo "version=${VERSION:-v4.3}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION:-v4.9}" >> "$GITHUB_OUTPUT"
 
       - name: GitHub Releases Hizli Indirme Yukle
         uses: softprops/action-gh-release@v2
