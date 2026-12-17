@@ -1,11 +1,15 @@
-import os, tempfile
-os.environ.setdefault("XDG_CACHE_HOME", tempfile.gettempdir())
 import os
+import tempfile
+
+os.environ.setdefault("XDG_CACHE_HOME", tempfile.gettempdir())
+
 import re
+import time
+import asyncio
 import hashlib
 import subprocess
 import shutil
-import tempfile
+import traceback
 import urllib.parse
 import flet as ft
 import flet.canvas as cv
@@ -189,7 +193,7 @@ def _dosya_imzasindan_uzanti_bul(dosya_yolu):
 
 
 def _content_uri_onbellege_kopyala(uri_str, bilinen_ad=""):
-    """content:// URI akisini ContentResolver ile uygulamanin onbellek dizinine kopyalar."""
+    """content:// URI akisini güvenli Java byte[] tamponu ile onbellek dizinine kopyalar."""
     from jnius import autoclass, cast
 
     activity, context = _android_activity_ve_context()
@@ -225,39 +229,30 @@ def _content_uri_onbellege_kopyala(uri_str, bilinen_ad=""):
         raise RuntimeError(f"URI akışı açılamadı: {uri_str}")
 
     try:
-        tampon = bytearray(65536)
-        with open(gecici_yol, "wb") as cikti_dosyasi:
-            try:
-                while True:
-                    okunan = input_stream.read(tampon)
-                    if okunan == -1:
-                        break
-                    if okunan > 0:
-                        cikti_dosyasi.write(memoryview(tampon)[:okunan])
-            except Exception:
-                # Pyjnius surumu bytearray yerine Java byte[] gerektirirse
-                Array = autoclass("java.lang.reflect.Array")
-                Byte = autoclass("java.lang.Byte")
-                java_tampon = cast("[B", Array.newInstance(Byte.TYPE, 65536))
-                File = autoclass("java.io.File")
-                FileOutputStream = autoclass("java.io.FileOutputStream")
-                cikti_dosyasi.close()
-                fos = FileOutputStream(File(gecici_yol))
-                try:
-                    while True:
-                        okunan = input_stream.read(java_tampon)
-                        if okunan == -1:
-                            break
-                        if okunan > 0:
-                            fos.write(java_tampon, 0, okunan)
-                    fos.flush()
-                finally:
-                    fos.close()
+        Array = autoclass("java.lang.reflect.Array")
+        Byte = autoclass("java.lang.Byte")
+        java_tampon = cast("[B", Array.newInstance(Byte.TYPE, 65536))
+        File = autoclass("java.io.File")
+        FileOutputStream = autoclass("java.io.FileOutputStream")
+        fos = FileOutputStream(File(gecici_yol))
+        try:
+            while True:
+                okunan = input_stream.read(java_tampon)
+                if okunan == -1:
+                    break
+                if okunan > 0:
+                    fos.write(java_tampon, 0, okunan)
+            fos.flush()
+        finally:
+            fos.close()
     finally:
         try:
             input_stream.close()
         except Exception:
             pass
+
+    if not os.path.exists(gecici_yol) or os.path.getsize(gecici_yol) == 0:
+        raise RuntimeError("Kopyalanan dosya boş (0 bayt).")
 
     if uzanti not in (".dwg", ".dxf"):
         uzanti = _dosya_imzasindan_uzanti_bul(gecici_yol)
@@ -284,7 +279,6 @@ def _yerel_dosya_yolunu_coz(yol, ad=""):
     if os.path.exists(temiz_yol):
         return temiz_yol, ad or os.path.basename(temiz_yol)
 
-    # Flutter deep-linking content://authority kismini kirpip sadece /item/... yolunu gecirebilir.
     if temiz_yol.startswith("/item/") or temiz_yol.startswith("/"):
         intent_uri = _android_intent_uri_al(beklenen_yol=yol_str)
         if intent_uri:
@@ -296,33 +290,23 @@ def _yerel_dosya_yolunu_coz(yol, ad=""):
 
     return temiz_yol, ad or os.path.basename(temiz_yol)
 
-def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
+
+def _android_native_lib_dizini():
     try:
-        from jnius import autoclass
-        activity = None
-        for cls_name in ("org.kivy.android.PythonActivity", "com.flet.flet.MainActivity", "io.flutter.embedding.android.FlutterActivity"):
-            try:
-                cls = autoclass(cls_name)
-                activity = getattr(cls, "mActivity", None) or getattr(cls, "currentActivity", None)
-                if activity:
-                    break
-            except Exception:
-                pass
-        if activity is None:
-            ActivityThread = autoclass("android.app.ActivityThread")
-            app = ActivityThread.currentApplication()
-            if app is not None:
-                native_dir = app.getApplicationInfo().nativeLibraryDir
-                yol = os.path.join(str(native_dir), lib_adi)
-                if os.path.exists(yol):
-                    return yol
-        else:
-            native_dir = activity.getApplicationInfo().nativeLibraryDir
-            yol = os.path.join(str(native_dir), lib_adi)
-            if os.path.exists(yol):
-                return yol
+        _, context = _android_activity_ve_context()
+        if context is not None:
+            return str(context.getApplicationInfo().nativeLibraryDir)
     except Exception:
         pass
+    return ""
+
+
+def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
+    native_dir = _android_native_lib_dizini()
+    if native_dir:
+        yol = os.path.join(native_dir, lib_adi)
+        if os.path.exists(yol):
+            return yol
     try:
         import glob
         bulunanlar = glob.glob(f"/data/app/**/lib/arm64/{lib_adi}", recursive=True)
@@ -335,262 +319,5 @@ def _android_native_lib_yolu(lib_adi="libdwg2dxf.so"):
 
 def dwg_to_dxf_donustur(dwg_yolu, durum_metni, sayfa):
     if not dwg_yolu or str(dwg_yolu).strip() in ("", "None") or not os.path.exists(str(dwg_yolu)):
-        raise FileNotFoundError(f"Gecersiz veya bulunamayan DWG yolu: {dwg_yolu}")
+        raise FileNotFoundError(f"Geçersiz veya bulunamayan DWG yolu: {dwg_yolu}")
 
-    gecici_dizin = tempfile.gettempdir()
-    dosya_adi = os.path.splitext(os.path.basename(dwg_yolu))[0]
-    hedef_dxf = os.path.join(gecici_dizin, f"{dosya_adi}_converted.dxf")
-
-    if os.path.exists(hedef_dxf):
-        return hedef_dxf
-
-    uygulama_dizini = os.path.dirname(os.path.abspath(__file__))
-    olasi_yollar = [
-        _android_native_lib_yolu("libdwg2dxf.so"),
-        os.path.join(uygulama_dizini, "libdwg2dxf.so"),
-        os.path.join(uygulama_dizini, "dwg2dxf"),
-        os.path.join(uygulama_dizini, "assets", "dwg2dxf"),
-        os.path.join(uygulama_dizini, "dwg2dxf.exe"),
-        shutil.which("dwg2dxf") or ""
-    ]
-
-    motor = next((y for y in olasi_yollar if y and os.path.exists(y)), None)
-    if not motor:
-        raise RuntimeError("Yerleşik CAD motoru (libdwg2dxf.so) bulunamadı.")
-
-    try:
-        os.chmod(motor, 0o755)
-    except Exception:
-        pass
-
-    durum_metni.value = "İnternetsiz CAD motoru ile DWG açılıyor..."
-    sayfa.update()
-
-    startupinfo = None
-    if os.name == "nt":
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-
-    subprocess.run([motor, dwg_yolu, "-o", hedef_dxf], check=True, startupinfo=startupinfo)
-    if not os.path.exists(hedef_dxf):
-        raise RuntimeError("DWG dosyası DXF formatına dönüştürülemedi.")
-    return hedef_dxf
-
-
-def main(sayfa: ft.Page):
-    sayfa.title = "Mobil CAD Görüntüleyici v6.1"
-    sayfa.theme_mode = ft.ThemeMode.DARK
-    sayfa.bgcolor = "#121212"
-    sayfa.padding = 12
-    sayfa.horizontal_alignment = ft.CrossAxisAlignment.CENTER
-
-    durum = ft.Text(
-        "DWG veya DXF dosyası seçin ya da WhatsApp'tan paylaşın.",
-        size=13,
-        color="#B0BEC5",
-        text_align=ft.TextAlign.CENTER,
-    )
-
-    cizim_tuvali = cv.Canvas(
-        shapes=[],
-        width=1000,
-        height=1000,
-    )
-
-    dokunmatik_alan = ft.InteractiveViewer(
-        min_scale=0.5,
-        max_scale=20.0,
-        boundary_margin=ft.Margin.all(200),
-        content=ft.Container(
-            content=cizim_tuvali,
-            bgcolor="#1A1A1A",
-            border_radius=8,
-        ),
-        expand=True,
-        visible=False,
-    )
-
-    def cizimi_isle(dosya_yolu):
-        doc = ezdxf.readfile(dosya_yolu)
-        msp = doc.modelspace()
-        sekiller = []
-        min_x, min_y = float("inf"), float("inf")
-        max_x, max_y = float("-inf"), float("-inf")
-        elemanlar = []
-
-        for v in msp:
-            tip = v.dxftype()
-            if tip == "LINE":
-                x1, y1 = v.dxf.start.x, v.dxf.start.y
-                x2, y2 = v.dxf.end.x, v.dxf.end.y
-                elemanlar.append(("LINE", x1, y1, x2, y2))
-                min_x, min_y = min(min_x, x1, x2), min(min_y, y1, y2)
-                max_x, max_y = max(max_x, x1, x2), max(max_y, y1, y2)
-            elif tip == "LWPOLYLINE":
-                noktalar = list(v.get_points("xy"))
-                if v.closed and len(noktalar) > 1:
-                    noktalar.append(noktalar[0])
-                for i in range(len(noktalar) - 1):
-                    x1, y1 = noktalar[i]
-                    x2, y2 = noktalar[i + 1]
-                    elemanlar.append(("LINE", x1, y1, x2, y2))
-                    min_x, min_y = min(min_x, x1, x2), min(min_y, y1, y2)
-                    max_x, max_y = max(max_x, x1, x2), max(max_y, y1, y2)
-            elif tip == "CIRCLE":
-                cx, cy, r = v.dxf.center.x, v.dxf.center.y, v.dxf.radius
-                elemanlar.append(("CIRCLE", cx, cy, r))
-                min_x, min_y = min(min_x, cx - r), min(min_y, cy - r)
-                max_x, max_y = max(max_x, cx + r), max(max_y, cy + r)
-            elif tip == "ARC":
-                cx, cy, r = v.dxf.center.x, v.dxf.center.y, v.dxf.radius
-                elemanlar.append(("CIRCLE", cx, cy, r))
-                min_x, min_y = min(min_x, cx - r), min(min_y, cy - r)
-                max_x, max_y = max(max_x, cx + r), max(max_y, cy + r)
-            elif tip in ("TEXT", "MTEXT"):
-                tx, ty = v.dxf.insert.x, v.dxf.insert.y
-                metin = v.dxf.text if tip == "TEXT" else v.text
-                elemanlar.append(("TEXT", tx, ty, metin))
-                min_x, min_y = min(min_x, tx), min(min_y, ty)
-                max_x, max_y = max(max_x, tx), max(max_y, ty)
-
-        if not elemanlar:
-            durum.value = "Çizimde görüntülenecek CAD elemanı bulunamadı."
-            sayfa.update()
-            return
-
-        genislik = max(max_x - min_x, 1)
-        yukseklik = max(max_y - min_y, 1)
-        olcek = 900 / max(genislik, yukseklik)
-
-        boya_cizgi = ft.Paint(stroke_width=1.4, color="#4FC3F7", style=ft.PaintingStyle.STROKE)
-        boya_daire = ft.Paint(stroke_width=1.4, color="#81C784", style=ft.PaintingStyle.STROKE)
-
-        for item in elemanlar:
-            if item[0] == "LINE":
-                _, x1, y1, x2, y2 = item
-                sx1 = (x1 - min_x) * olcek + 50
-                sy1 = 950 - ((y1 - min_y) * olcek)
-                sx2 = (x2 - min_x) * olcek + 50
-                sy2 = 950 - ((y2 - min_y) * olcek)
-                sekiller.append(cv.Line(sx1, sy1, sx2, sy2, paint=boya_cizgi))
-            elif item[0] == "CIRCLE":
-                _, cx, cy, r = item
-                scx = (cx - min_x) * olcek + 50
-                scy = 950 - ((cy - min_y) * olcek)
-                sekiller.append(cv.Circle(scx, scy, r * olcek, paint=boya_daire))
-            elif item[0] == "TEXT":
-                _, tx, ty, metin = item
-                stx = (tx - min_x) * olcek + 50
-                sty = 950 - ((ty - min_y) * olcek)
-                sekiller.append(cv.Text(stx, sty, str(metin), style=ft.TextStyle(size=10, color="#FFD54F")))
-
-        cizim_tuvali.shapes = sekiller
-        dokunmatik_alan.visible = True
-        durum.value = f"{len(elemanlar)} CAD nesnesi yüklendi. İki parmakla yakınlaştırın."
-        sayfa.update()
-
-    son_islenen_intent_uri = None
-
-    def _dosya_adiyla_telefonda_ara(dosya_adi):
-        if not dosya_adi:
-            return ""
-        aranan_klasorler = [
-            "/storage/emulated/0/Download",
-            "/storage/emulated/0/Documents",
-            "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents",
-            "/storage/emulated/0/WhatsApp/Media/WhatsApp Documents",
-            "/storage/emulated/0/Telegram/Telegram Documents",
-            "/storage/emulated/0"
-        ]
-        for kok in aranan_klasorler:
-            if not os.path.exists(kok):
-                continue
-            dogrudan = os.path.join(kok, dosya_adi)
-            if os.path.exists(dogrudan):
-                return dogrudan
-            for root, _, files in os.walk(kok):
-                if dosya_adi in files:
-                    return os.path.join(root, dosya_adi)
-        return ""
-
-    def dosya_ac_kontrol(yol, ad=""):
-        yol_str = "" if yol is None else str(yol).strip()
-        if yol_str in ("", "None", "null"):
-            yol_str = ""
-
-        if not yol_str and ad:
-            bulunan = _dosya_adiyla_telefonda_ara(ad)
-            if bulunan:
-                yol_str = bulunan
-
-        if not yol_str:
-            durum.value = f"Dosya yolu alınamadı ({ad}). Lütfen Dosyalarım veya WhatsApp'tan 'Birlikte Aç' ile açın."
-            sayfa.update()
-            return
-
-        dosya_adi = ad or os.path.basename(urllib.parse.unquote(yol_str))
-        try:
-            yerel_yol, gercek_ad = _yerel_dosya_yolunu_coz(yol_str, ad=ad)
-            dosya_adi = gercek_ad or dosya_adi
-
-            islenen_yol = yerel_yol
-            if yerel_yol.lower().endswith(".dwg") or dosya_adi.lower().endswith(".dwg"):
-                islenen_yol = dwg_to_dxf_donustur(yerel_yol, durum, sayfa)
-
-            durum.value = f"Çizim yükleniyor: {dosya_adi}..."
-            sayfa.update()
-            cizimi_isle(islenen_yol)
-        except Exception as err:
-            durum.value = f"Hata ({dosya_adi}): {err}"
-            sayfa.update()
-
-    def disaridan_gelen_dosya(e):
-        nonlocal son_islenen_intent_uri
-        if sayfa.route and sayfa.route != "/":
-            dosya_ac_kontrol(sayfa.route)
-            return
-        intent_uri = _android_intent_uri_al()
-        if intent_uri and intent_uri != son_islenen_intent_uri:
-            son_islenen_intent_uri = intent_uri
-            dosya_ac_kontrol(intent_uri)
-
-    sayfa.on_route_change = disaridan_gelen_dosya
-
-    async def dosya_sec(e):
-        dosyalar = await ft.FilePicker().pick_files(
-            file_type=ft.FilePickerFileType.ANY,
-            with_data=True
-        )
-        if dosyalar:
-            secilen = dosyalar[0]
-            secilen_yol = getattr(secilen, "path", None)
-            secilen_ad = getattr(secilen, "name", "") or "secilen_cizim.dwg"
-            secilen_veri = getattr(secilen, "bytes", None)
-            if (not secilen_yol or str(secilen_yol) == "None" or not os.path.exists(str(secilen_yol))) and secilen_veri:
-                gecici_dizin = os.path.join(tempfile.gettempdir(), "mobil_cad_picker")
-                os.makedirs(gecici_dizin, exist_ok=True)
-                hedef_yol = os.path.join(gecici_dizin, secilen_ad)
-                with open(hedef_yol, "wb") as out_f:
-                    out_f.write(secilen_veri)
-                secilen_yol = hedef_yol
-            dosya_ac_kontrol(secilen_yol, secilen_ad)
-
-    sec_butonu = ft.Button(
-        content="Çizim Dosyası Seç (DWG / DXF)",
-        icon=ft.Icons.FOLDER_OPEN,
-        height=48,
-        width=280,
-        on_click=dosya_sec
-    )
-
-    sayfa.add(sec_butonu, durum, ft.Divider(color="#333333"), dokunmatik_alan)
-
-    if sayfa.route and sayfa.route != "/":
-        dosya_ac_kontrol(sayfa.route)
-    else:
-        baslangic_intent_uri = _android_intent_uri_al()
-        if baslangic_intent_uri:
-            son_islenen_intent_uri = baslangic_intent_uri
-            dosya_ac_kontrol(baslangic_intent_uri)
-
-ft.run(main)
